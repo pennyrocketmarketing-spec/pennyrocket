@@ -56,7 +56,8 @@ Copy `.env.example` to `.env.local`. Every variable is optional.
 | `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_PHONE_NUMBER` | Phone calls. Voice webhook: `POST /api/twilio/voice`. Status: `POST /api/twilio/status` |
 | `STRIPE_SECRET_KEY` / `STRIPE_PRICE_LITE` / `STRIPE_PRICE_PLUS` / `STRIPE_PRICE_UNLIMITED` | Subscription checkout with a 30-day trial |
 | `STRIPE_WEBHOOK_SECRET` | `POST /api/stripe/webhook` |
-| `DATABASE_URL` / Supabase keys | Reserved. The app does **not** connect them yet; see Persistence |
+| `SUPABASE_URL` | Supabase project URL. Server-side. `NEXT_PUBLIC_SUPABASE_URL` is accepted if this is blank |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only key. Required together with the URL. Never expose it in the browser |
 
 ### Plans
 
@@ -91,20 +92,31 @@ Phone calls, once Twilio points at `/api/twilio/voice`, use the same engine. The
 
 ## Persistence
 
-The workspace is a JSON file:
+Production uses Supabase Postgres. Local development and preview builds keep working with no keys.
+
+When `SUPABASE_URL` (or `NEXT_PUBLIC_SUPABASE_URL`) and `SUPABASE_SERVICE_ROLE_KEY` are both set, demo calls, callback forms, trial signups, the setup wizard, dashboard edits, appointments, leads, and webhook settings are stored in Supabase. `GET /api/health` reports `supabase.configured` and `supabase.connected` and does not return the key or the project URL.
+
+When those variables are absent, the app uses a JSON file instead and does not crash:
 
 - `data/db.json` when the project directory is writable
 - `/tmp/pennyrocket/db.json` on Vercel, or if you set `PENNYROCKET_DATA_DIR`
-- in-memory if nowhere is writable, so a request still succeeds
+- in-memory if nowhere is writable
 
-`/tmp` on Vercel is per instance and ephemeral. Fine for a demo. For a real multi-instance deploy, replace `readDb` / `writeDb` in `lib/store.ts` with Postgres or Supabase using `DATABASE_URL`. The app logs a warning if `DATABASE_URL` is set and still using JSON, so it will not pretend the database is connected.
+### Apply the database
 
-Suggested tables when you make that move: `users`, `sessions`, `receptionists`, `calls`, `leads`, `appointments`, `webhook_tests`, `billing_events`.
+1. Create a Supabase project.
+2. Open the SQL editor and run `supabase/schema.sql`. It is safe to run again.
+3. Optional: run `supabase/seed.sql`. It inserts the demo workspace only when `receptionists` is empty. If you skip it, the server inserts the same kind of demo data the first time it finds an empty table.
+4. In Project Settings → API, copy the project URL and the `service_role` key.
+5. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `.env.local` or in the host's environment. Do not prefix the service role key with `NEXT_PUBLIC_`.
+6. Restart the app and open `/api/health`. `supabase.connected` should be `true`.
+
+Tables: `receptionists`, `calls`, `appointments`, `leads`, plus `users`, `sessions`, `webhook_tests`, `billing_events`, and `twilio_calls` so sign-in and phone calls survive a restart. Row level security is on and there is no anon policy. Only the service role, used on the server, can read and write.
 
 ## Deploy on Vercel
 
 1. Push this repository and import it in Vercel. Framework preset: Next.js.
-2. Add the environment variables you actually use. At minimum set `NEXT_PUBLIC_SITE_URL` to the production origin.
+2. Run `supabase/schema.sql` in the Supabase SQL editor, then set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Also set `NEXT_PUBLIC_SITE_URL` to the production origin.
 3. Set `PENNYROCKET_DASHBOARD_PASSWORD` and `PENNYROCKET_OWNER_EMAIL` if the site is public.
 4. Deploy. `npm run build` is the build command.
 5. Optional: point Twilio’s voice webhook at `https://YOUR_DOMAIN/api/twilio/voice` (HTTP POST) and the status callback at `https://YOUR_DOMAIN/api/twilio/status`.

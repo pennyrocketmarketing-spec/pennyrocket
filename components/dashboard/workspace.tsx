@@ -29,7 +29,8 @@ export interface DashboardData {
     twilio: boolean;
     stripe: boolean;
     locked: boolean;
-    databaseUrlPresent: boolean;
+    supabaseConfigured: boolean;
+    supabaseConnected: boolean;
   };
 }
 

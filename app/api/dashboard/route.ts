@@ -2,7 +2,7 @@ import { fail } from "@/lib/http";
 import { getPlan } from "@/lib/plans";
 import { getSessionUser, isLocked } from "@/lib/session";
 import { HALE_ID } from "@/lib/seed";
-import { getStoreInfo, withDb } from "@/lib/store";
+import { probeStore, withDb } from "@/lib/store";
 import type { Receptionist, User } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -73,21 +73,21 @@ export async function GET(req: Request) {
       },
     };
   });
-  if (!payload.active && user?.role === "customer") {
-    return Response.json({ ...payload, needsSetup: true, system: systemInfo() });
-  }
-  return Response.json({ ...payload, needsSetup: !payload.active, system: systemInfo() });
-}
-
-function systemInfo() {
-  const info = getStoreInfo();
-  return {
-    store: info.mode,
-    llm: info.llm,
-    tts: info.tts,
-    twilio: info.twilio,
-    stripe: info.stripe,
-    locked: info.locked,
-    databaseUrlPresent: info.databaseUrlPresent,
+  const system = await probeStore();
+  const body = {
+    ...payload,
+    needsSetup: !payload.active,
+    system: {
+      store: system.mode,
+      llm: system.llm,
+      tts: system.tts,
+      twilio: system.twilio,
+      stripe: system.stripe,
+      locked: system.locked,
+      supabaseConfigured: system.supabaseConfigured,
+      supabaseConnected: system.supabaseConnected,
+    },
   };
+  if (!payload.active && user?.role === "customer") body.needsSetup = true;
+  return Response.json(body);
 }

@@ -89,6 +89,7 @@ export function Overview() {
           <span>ElevenLabs: {data.system.tts ? "on" : "browser voice"}</span>
           <span>Twilio: {data.system.twilio ? "on" : "not connected"}</span>
           <span>Stripe: {data.system.stripe ? "on" : "not connected"}</span>
+          <span>Supabase: {data.system.supabaseConfigured ? (data.system.supabaseConnected ? "connected" : "configured, not reachable") : "not configured"}</span>
         </div>
         <button
           type="button"
@@ -107,7 +108,11 @@ export function Overview() {
           Manage billing
         </button>
         {billingNote ? <p className="mt-2 text-sm text-mute">{billingNote}</p> : null}
-        {data.system.databaseUrlPresent ? <p className="mt-2 text-xs text-mute">DATABASE_URL is set, but this build still uses the JSON workspace store.</p> : null}
+        <p className="mt-2 text-xs text-mute">
+          {data.system.supabaseConfigured
+            ? "Calls, leads, and receptionist settings are stored in Supabase Postgres."
+            : "Supabase is not configured, so this workspace is using the local JSON store."}
+        </p>
       </div>
       {open ? (
         <div className="fixed inset-0 z-50 flex justify-end bg-[#00164D]/40">

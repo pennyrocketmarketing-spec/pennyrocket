@@ -2,13 +2,14 @@ import { mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "
 import path from "path";
 import type { DB } from "./types";
 import { createSeed } from "./seed";
+import { pingSupabase, supabaseConfig } from "./supabase";
+import { loadSupabaseDb, saveSupabaseDb } from "./supabase-store";
 
-type StoreMode = "file" | "memory";
+type StoreMode = "file" | "memory" | "supabase";
 
 let memory: DB | null = null;
 let mode: StoreMode | null = null;
 let directory: string | null = null;
-let warnedDatabaseUrl = false;
 let chain: Promise<unknown> = Promise.resolve();
 
 function canWrite(dir: string) {
@@ -25,11 +26,9 @@ function canWrite(dir: string) {
 
 function resolveStore() {
   if (mode) return;
-  if (process.env.DATABASE_URL && !warnedDatabaseUrl) {
-    warnedDatabaseUrl = true;
-    console.warn(
-      "[pennyrocket] DATABASE_URL is set, but this build persists to the JSON workspace store. See README → Persistence before relying on Postgres.",
-    );
+  if (supabaseConfig().configured) {
+    mode = "supabase";
+    return;
   }
   const preferred = process.env.PENNYROCKET_DATA_DIR;
   const candidates = [
@@ -113,11 +112,30 @@ export function getStoreInfo() {
     stripe: Boolean(process.env.STRIPE_SECRET_KEY),
     locked: Boolean(process.env.PENNYROCKET_DASHBOARD_PASSWORD),
     databaseUrlPresent: Boolean(process.env.DATABASE_URL),
+    supabaseConfigured: supabaseConfig().configured,
   };
+}
+
+export async function probeStore() {
+  const info = getStoreInfo();
+  if (!info.supabaseConfigured) {
+    return { ...info, supabaseConnected: false, supabaseReason: null as string | null };
+  }
+  const ping = await pingSupabase();
+  return { ...info, supabaseConnected: ping.connected, supabaseReason: ping.reason };
 }
 
 export function withDb<T>(fn: (db: DB) => T | Promise<T>, write = false): Promise<T> {
   const run = chain.then(async () => {
+    if (supabaseConfig().configured) {
+      const db = await loadSupabaseDb();
+      const result = await fn(db);
+      if (write) {
+        trimDb(db);
+        await saveSupabaseDb(db);
+      }
+      return result;
+    }
     const db = readDb();
     const result = await fn(db);
     if (write) {

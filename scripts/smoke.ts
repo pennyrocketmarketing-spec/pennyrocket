@@ -1,4 +1,15 @@
 import { receptionistTurn } from "../lib/engine";
+import { createSeed } from "../lib/seed";
+import {
+  appointmentFromRow,
+  appointmentToRow,
+  callFromRow,
+  callToRow,
+  leadFromRow,
+  leadToRow,
+  receptionistFromRow,
+  receptionistToRow,
+} from "../lib/supabase-map";
 import type { PublicProfile } from "../lib/types";
 import { defaultHours } from "../lib/types";
 
@@ -108,5 +119,27 @@ assert(/callback/i.test(callback.reply), callback.reply);
 
 const fallback = say(hale, ["Do you offer helicopter tours of the peaks?"]);
 assert(/won't guess|don't have that detail|message/i.test(fallback.reply), fallback.reply);
+
+const seeded = createSeed();
+const haleRecord = seeded.receptionists.find((item) => item.id === "rcp_hale");
+assert(haleRecord, "seed receptionist missing");
+const restored = receptionistFromRow(receptionistToRow(haleRecord!));
+assert(restored.businessName === "Hale & Birch", "receptionist roundtrip name");
+assert(restored.faqs.some((faq) => /payroll/i.test(faq.question)), "receptionist roundtrip faqs");
+assert(restored.pennyrocketNumber === haleRecord!.pennyrocketNumber, "forwarding number roundtrip");
+assert(restored.summaryEmail === haleRecord!.summaryEmail, "summary email roundtrip");
+const trial = seeded.leads.find((lead) => lead.type === "trial");
+assert(trial, "trial lead missing");
+const trialRow = leadToRow(trial!);
+assert(trialRow.type === "trial_signup", "trial maps to trial_signup");
+assert(leadFromRow(trialRow).type === "trial", "trial_signup maps back to trial");
+const demoLead = seeded.leads.find((lead) => lead.type === "demo-booking");
+assert(leadToRow(demoLead!).type === "demo_call", "demo booking maps to demo_call");
+const call = callFromRow(callToRow(seeded.calls[0]));
+assert(call.callerName === seeded.calls[0].callerName, "call roundtrip");
+assert(call.emailPreview === seeded.calls[0].emailPreview, "email preview roundtrip");
+const appointment = appointmentFromRow(appointmentToRow(seeded.appointments[0], { calendarProvider: "google" }));
+assert(appointment.slot === seeded.appointments[0].slot, "appointment roundtrip");
+assert(appointment.callerName === seeded.appointments[0].callerName, "appointment caller roundtrip");
 
 console.log("smoke ok");

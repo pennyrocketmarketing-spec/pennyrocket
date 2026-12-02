@@ -1,19 +1,23 @@
-import { getStoreInfo } from "@/lib/store";
+import { probeStore } from "@/lib/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export function GET() {
-  const info = getStoreInfo();
+export async function GET() {
+  const info = await probeStore();
   return Response.json({
     ok: true,
     service: "pennyrocket",
     store: info.mode,
+    supabase: {
+      configured: info.supabaseConfigured,
+      connected: info.supabaseConnected,
+      reason: info.supabaseReason,
+    },
     llm: info.llm,
     tts: info.tts,
     twilio: info.twilio,
     stripe: info.stripe,
     locked: info.locked,
-    databaseUrlPresent: info.databaseUrlPresent,
   });
 }
