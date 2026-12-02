@@ -38,7 +38,7 @@ export const MARKETING_FAQS: MarketingFaq[] = [
   },
   {
     q: "How natural is the voice?",
-    a: "There are five voices: Ava, Emily, Grace, James, and Amara. You can preview each one on the site. In the browser they speak with the Web Speech API, using a British voice where the device has one. If you add an ElevenLabs API key, the same personas switch to neural speech. Callers hear a short greeting, then a normal conversation, not a phone tree.",
+    a: "There are five neural voices: Ava, Emily, Grace, James, and Amara. Previews are recorded Microsoft neural voices and play on any device without an extra key. Ava, Emily, and Grace are British women, James is a British man, and Amara speaks warm Nigerian English. Live replies use ElevenLabs if that key is set, otherwise OpenAI speech, otherwise Microsoft neural speech when the server can reach it. A device voice is only the last resort. Phone calls through Twilio use Amazon Polly Neural voices matched to the persona.",
   },
   {
     q: "What happens if it cannot answer?",

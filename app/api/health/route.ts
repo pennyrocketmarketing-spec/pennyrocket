@@ -18,6 +18,7 @@ export async function GET() {
     tts: info.tts,
     twilio: info.twilio,
     stripe: info.stripe,
+    stripeBilling: info.stripeBilling,
     locked: info.locked,
   });
 }

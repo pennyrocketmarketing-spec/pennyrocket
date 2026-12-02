@@ -36,8 +36,8 @@ export function twiml(inner: string) {
   return `<?xml version="1.0" encoding="UTF-8"?><Response>${inner}</Response>`;
 }
 
-export function sayAndGather(speech: string, action: string) {
-  const say = `<Say language="en-GB" voice="Polly.Amy">${xmlEscape(speech)}</Say>`;
-  const gather = `<Gather input="speech" action="${xmlEscape(action)}" method="POST" speechTimeout="auto" language="en-GB">${say}</Gather><Say language="en-GB" voice="Polly.Amy">I didn't catch that. Please call back when you're ready.</Say>`;
+export function sayAndGather(speech: string, action: string, voice = "Polly.Amy-Neural") {
+  const say = `<Say language="en-GB" voice="${xmlEscape(voice)}">${xmlEscape(speech)}</Say>`;
+  const gather = `<Gather input="speech" action="${xmlEscape(action)}" method="POST" speechTimeout="auto" language="en-GB">${say}</Gather><Say language="en-GB" voice="${xmlEscape(voice)}">Sorry, I didn't catch that. Please call back when you're ready.</Say>`;
   return twiml(gather);
 }

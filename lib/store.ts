@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "
 import path from "path";
 import type { DB } from "./types";
 import { createSeed } from "./seed";
+import { paymentLinksConfigured, stripeWebhookConfigured } from "./payments";
 import { pingSupabase, supabaseConfig } from "./supabase";
 import { loadSupabaseDb, saveSupabaseDb } from "./supabase-store";
 
@@ -76,6 +77,7 @@ function readDb(): DB {
     parsed.twilioCalls ||= [];
     parsed.users ||= [];
     parsed.sessions ||= [];
+    parsed.subscriptions ||= [];
     return parsed;
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
@@ -109,7 +111,11 @@ export function getStoreInfo() {
     llm: Boolean(process.env.OPENAI_API_KEY),
     tts: Boolean(process.env.ELEVENLABS_API_KEY),
     twilio: Boolean(process.env.TWILIO_AUTH_TOKEN),
-    stripe: Boolean(process.env.STRIPE_SECRET_KEY),
+    stripe: paymentLinksConfigured(),
+    stripeBilling: {
+      paymentLinksConfigured: paymentLinksConfigured(),
+      webhookConfigured: stripeWebhookConfigured(),
+    },
     locked: Boolean(process.env.PENNYROCKET_DASHBOARD_PASSWORD),
     databaseUrlPresent: Boolean(process.env.DATABASE_URL),
     supabaseConfigured: supabaseConfig().configured,
@@ -157,4 +163,5 @@ export function trimDb(db: DB) {
   if (db.sessions.length > 200) db.sessions = db.sessions.slice(-200);
   if (db.webhookTests.length > 50) db.webhookTests = db.webhookTests.slice(-50);
   if (db.twilioCalls.length > 100) db.twilioCalls = db.twilioCalls.slice(-100);
+  if (db.subscriptions.length > 300) db.subscriptions = db.subscriptions.slice(-300);
 }

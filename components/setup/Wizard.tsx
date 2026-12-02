@@ -7,7 +7,8 @@ import { PLANS } from "@/lib/plans";
 import { CAPTURE_FIELDS, defaultHours, type FaqItem, type PlanId, type Pronunciation, type VoiceId } from "@/lib/types";
 import { VOICES } from "@/lib/voices";
 import { cn } from "@/lib/format";
-import { speakText, stopSpeaking } from "@/components/demo/speech";
+import { playClip, stopSpeaking } from "@/components/demo/speech";
+import { planCheckoutHref, stripePaymentLink } from "@/lib/payments";
 
 const STEPS = ["Plan", "Website", "Greeting", "Voice", "Tone", "Knowledge", "Go live"];
 const TONES = ["Professional", "Warm", "Calm", "Upbeat", "Formal"];
@@ -118,10 +119,17 @@ export function Wizard() {
     return "";
   }
 
+  const paid = params.get("checkout") === "success";
+
   function next() {
     const message = validate(step);
     setError(message);
-    if (!message) setStep((value) => Math.min(7, value + 1));
+    if (message) return;
+    if (step === 1 && !paid && stripePaymentLink(draft.plan)) {
+      window.location.href = planCheckoutHref(draft.plan, { email: draft.summaryEmail, reference: draft.plan });
+      return;
+    }
+    setStep((value) => Math.min(7, value + 1));
   }
 
   async function scrape() {
@@ -200,6 +208,12 @@ export function Wizard() {
         ))}
       </ol>
 
+      {paid ? (
+        <div className="mt-6 rounded-3xl bg-[#E7F8EF] px-4 py-3 text-sm text-[#0E6B3C]">
+          <p className="font-bold">Payment confirmed — your subscription is active.</p>
+          <p className="mt-1">The {draft.plan} plan is selected. Carry on with setup, then activate the receptionist.</p>
+        </div>
+      ) : null}
       <div className="mt-6 rounded-[28px] bg-white p-6 shadow-card ring-1 ring-[#E7EEF9]">
         {step === 1 ? (
           <div className="grid gap-3">
@@ -278,7 +292,7 @@ export function Wizard() {
                     onClick={(event) => {
                       event.stopPropagation();
                       stopSpeaking();
-                      void speakText(voice.sample, voice.id);
+                      void playClip(`/voices/${voice.id}-preview.mp3`);
                     }}
                   >
                     Preview
@@ -441,7 +455,9 @@ export function Wizard() {
         <div className="mt-6 flex justify-between gap-3">
           <button type="button" className="btn-secondary" onClick={() => setStep((value) => Math.max(1, value - 1))} disabled={step === 1}>Back</button>
           {step < 7 ? (
-            <button type="button" className="btn-primary" onClick={next}>Continue</button>
+            <button type="button" className="btn-primary" onClick={next}>
+              {step === 1 && !paid && stripePaymentLink(draft.plan) ? "Continue to payment" : "Continue"}
+            </button>
           ) : (
             <button type="button" className="btn-primary" onClick={() => void activate()} disabled={saving}>{saving ? "Activating…" : "Activate receptionist"}</button>
           )}

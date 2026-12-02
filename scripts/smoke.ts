@@ -1,4 +1,5 @@
 import { receptionistTurn } from "../lib/engine";
+import { planCheckoutHref } from "../lib/payments";
 import { createSeed } from "../lib/seed";
 import {
   appointmentFromRow,
@@ -141,5 +142,8 @@ assert(call.emailPreview === seeded.calls[0].emailPreview, "email preview roundt
 const appointment = appointmentFromRow(appointmentToRow(seeded.appointments[0], { calendarProvider: "google" }));
 assert(appointment.slot === seeded.appointments[0].slot, "appointment roundtrip");
 assert(appointment.callerName === seeded.appointments[0].callerName, "appointment caller roundtrip");
+assert(planCheckoutHref("lite") === "/setup?plan=lite", planCheckoutHref("lite"));
+assert(!planCheckoutHref("plus").includes("buy.stripe.com"), "payment links stay empty without env");
+assert(seeded.subscriptions.length === 0, "seed subscriptions");
 
 console.log("smoke ok");

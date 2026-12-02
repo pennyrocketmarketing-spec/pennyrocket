@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PlanCheckoutButton } from "./PlanCheckoutButton";
 import {
   CalendarCheck,
   Check,
@@ -172,7 +173,7 @@ export function Pricing() {
                   <li key={item} className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-[#1450E0]" /> {item}</li>
                 ))}
               </ul>
-              <Link href={`/setup?plan=${plan.id}`} className="btn-primary mt-6 w-full">Start free trial</Link>
+              <PlanCheckoutButton plan={plan.id} className="btn-primary mt-6 w-full">Start free trial</PlanCheckoutButton>
             </article>
           ))}
         </div>

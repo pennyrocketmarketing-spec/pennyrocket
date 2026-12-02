@@ -62,6 +62,7 @@ export async function GET(req: Request) {
       appointments,
       webhookTests: db.webhookTests.filter((item) => (active ? item.receptionistId === active.id : false)).slice(-8).reverse(),
       billingEvents: ownerView ? db.billingEvents.slice(-8).reverse() : [],
+      subscriptions: ownerView ? db.subscriptions.slice().reverse() : [],
       stats: {
         totalCalls: calls.length,
         leadsCaptured: calls.filter((call) => call.callerName || call.callerPhone || call.callerEmail).length,
@@ -86,6 +87,7 @@ export async function GET(req: Request) {
       locked: system.locked,
       supabaseConfigured: system.supabaseConfigured,
       supabaseConnected: system.supabaseConnected,
+      stripeBilling: system.stripeBilling,
     },
   };
   if (!payload.active && user?.role === "customer") body.needsSetup = true;

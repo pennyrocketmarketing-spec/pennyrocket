@@ -2,6 +2,7 @@ import { persistBooking } from "@/lib/bookings";
 import { receptionistTurn, summariseCall } from "@/lib/engine";
 import { PRODUCT_ID } from "@/lib/seed";
 import { withDb } from "@/lib/store";
+import { getVoice } from "@/lib/voices";
 import { requestUrl, sayAndGather, twiml, validTwilioSignature, xmlEscape } from "@/lib/twilio";
 import { toPublic, type ChatTurn } from "@/lib/types";
 import { redactSensitive, uid } from "@/lib/utils";
@@ -93,10 +94,11 @@ async function handle(req: Request) {
       source: "Phone call",
     });
   }
+  const polly = getVoice(outcome.profile.voiceId).pollyVoice;
   if (outcome.done) {
-    return xml(twiml(`<Say language="en-GB" voice="Polly.Amy">${xmlEscape(outcome.say)}</Say><Hangup/>`));
+    return xml(twiml(`<Say language="en-GB" voice="${xmlEscape(polly)}">${xmlEscape(outcome.say)}</Say><Hangup/>`));
   }
-  return xml(sayAndGather(outcome.say, url));
+  return xml(sayAndGather(outcome.say, url, polly));
 }
 
 export async function POST(req: Request) {
@@ -106,7 +108,7 @@ export async function POST(req: Request) {
 export async function GET() {
   return xml(
     twiml(
-      `<Say language="en-GB" voice="Polly.Amy">PennyRocket voice webhook is ready. Point Twilio at this address with HTTP POST.</Say>`,
+      `<Say language="en-GB" voice="Polly.Amy-Neural">PennyRocket voice webhook is ready. Point Twilio at this address with HTTP POST.</Say>`,
     ),
   );
 }

@@ -316,7 +316,7 @@ function productAnswer(intent: string, text: string) {
     return "When the call ends you get a summary with the caller's name, company, phone or email, what they wanted, a short recap, the sentiment, any time that was booked, and the full transcript. It is emailed to the address you set, and you can read the same note in the dashboard.";
   }
   if (intent === "voice") {
-    return "You can choose Ava, Emily, Grace, James, or Amara. Ava, Emily, and Grace are British female voices with different energy, James is a calm British male voice, and Amara is a warmer international English voice. Preview them on the voices section, then pick one in setup. With an ElevenLabs key, those same personas use neural speech.";
+    return "You can choose Ava, Emily, Grace, James, or Amara. The previews are real neural recordings: Ava, Emily, and Grace are British women with different energy, James is a calm British man, and Amara speaks warm Nigerian English. Live replies use ElevenLabs or OpenAI when those keys are set, otherwise Microsoft neural voices where the server can reach them. The phone line uses Amazon Polly Neural for the same personas.";
   }
   if (intent === "language") {
     if (/\bfrench\b/i.test(text)) {

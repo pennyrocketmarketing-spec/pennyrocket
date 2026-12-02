@@ -9,6 +9,7 @@ import {
   leadToRow,
   receptionistToRow,
   sessionToRow,
+  subscriptionToRow,
   twilioToRow,
   userToRow,
   webhookToRow,
@@ -17,11 +18,18 @@ import type { DB } from "./types";
 
 type Row = Record<string, unknown>;
 
-async function readTable(table: string) {
+function missingTable(error: { message?: string; code?: string }) {
+  return error.code === "42P01" || /does not exist|schema cache/i.test(error.message || "");
+}
+
+async function readTable(table: string, optional = false) {
   const supabase = getSupabase();
   if (!supabase) throw new Error("Supabase is not configured.");
   const { data, error } = await supabase.from(table).select("*").limit(1000);
-  if (error) throw new Error(safeSupabaseReason(error.message));
+  if (error) {
+    if (optional && missingTable(error)) return [] as Row[];
+    throw new Error(safeSupabaseReason(error.message));
+  }
   return (data || []) as Row[];
 }
 
@@ -53,7 +61,7 @@ function appointmentRows(db: DB) {
 export async function saveSupabaseDb(db: DB) {
   const supabase = getSupabase();
   if (!supabase) throw new Error("Supabase is not configured.");
-  const tables: Array<{ table: string; key: string; rows: Row[] }> = [
+  const tables: Array<{ table: string; key: string; rows: Row[]; optional?: boolean }> = [
     { table: "users", key: "id", rows: db.users.map(userToRow) },
     { table: "receptionists", key: "id", rows: db.receptionists.map(receptionistToRow) },
     { table: "sessions", key: "token", rows: db.sessions.map(sessionToRow) },
@@ -63,14 +71,23 @@ export async function saveSupabaseDb(db: DB) {
     { table: "webhook_tests", key: "id", rows: db.webhookTests.map(webhookToRow) },
     { table: "billing_events", key: "id", rows: db.billingEvents.map(billingToRow) },
     { table: "twilio_calls", key: "call_sid", rows: db.twilioCalls.map(twilioToRow) },
+    { table: "subscriptions", key: "id", rows: db.subscriptions.map(subscriptionToRow), optional: true },
   ];
   for (const table of tables) {
     if (!table.rows.length) continue;
     const { error } = await supabase.from(table.table).upsert(table.rows);
-    if (error) throw new Error(`${table.table}: ${safeSupabaseReason(error.message)}`);
+    if (error) {
+      if (table.optional && missingTable(error)) continue;
+      throw new Error(`${table.table}: ${safeSupabaseReason(error.message)}`);
+    }
   }
   for (const table of [...tables].reverse()) {
-    await syncDeletes(table.table, table.key, table.rows);
+    try {
+      await syncDeletes(table.table, table.key, table.rows);
+    } catch (error) {
+      if (table.optional && /does not exist|schema cache/i.test(String(error))) continue;
+      throw error;
+    }
   }
 }
 
@@ -81,7 +98,7 @@ export async function loadSupabaseDb(): Promise<DB> {
     await saveSupabaseDb(seeded);
     return seeded;
   }
-  const [users, sessions, calls, leads, appointments, webhookTests, billingEvents, twilioCalls] = await Promise.all([
+  const [users, sessions, calls, leads, appointments, webhookTests, billingEvents, twilioCalls, subscriptions] = await Promise.all([
     readTable("users"),
     readTable("sessions"),
     readTable("calls"),
@@ -90,6 +107,18 @@ export async function loadSupabaseDb(): Promise<DB> {
     readTable("webhook_tests"),
     readTable("billing_events"),
     readTable("twilio_calls"),
+    readTable("subscriptions", true),
   ]);
-  return dbFromRows({ users, receptionists, sessions, calls, leads, appointments, webhookTests, billingEvents, twilioCalls });
+  return dbFromRows({
+    users,
+    receptionists,
+    sessions,
+    calls,
+    leads,
+    appointments,
+    webhookTests,
+    billingEvents,
+    twilioCalls,
+    subscriptions,
+  });
 }
