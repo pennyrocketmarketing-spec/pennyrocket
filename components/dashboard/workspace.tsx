@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import type { Appointment, BillingEvent, CallRecord, Lead, Receptionist, WebhookTest } from "@/lib/types";
+import type { Appointment, BillingEvent, CallRecord, Lead, Receptionist, Subscription, WebhookTest } from "@/lib/types";
 
 export interface DashboardData {
   user: { id: string; name: string; email: string; role: "owner" | "customer" } | null;
@@ -12,6 +12,7 @@ export interface DashboardData {
   appointments: Appointment[];
   webhookTests: WebhookTest[];
   billingEvents: BillingEvent[];
+  subscriptions: Subscription[];
   needsSetup: boolean;
   stats: {
     totalCalls: number;
@@ -31,6 +32,7 @@ export interface DashboardData {
     locked: boolean;
     supabaseConfigured: boolean;
     supabaseConnected: boolean;
+    stripeBilling: { paymentLinksConfigured: boolean; webhookConfigured: boolean };
   };
 }
 

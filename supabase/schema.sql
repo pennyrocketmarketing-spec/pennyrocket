@@ -128,6 +128,18 @@ create table if not exists public.billing_events (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.subscriptions (
+  id text primary key,
+  stripe_customer_id text,
+  stripe_subscription_id text unique,
+  email text,
+  plan_tier text check (plan_tier is null or plan_tier in ('lite', 'plus', 'unlimited')),
+  status text not null,
+  current_period_end timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 create table if not exists public.twilio_calls (
   call_sid text primary key,
   receptionist_id text not null,
@@ -189,3 +201,6 @@ alter table public.appointments enable row level security;
 alter table public.webhook_tests enable row level security;
 alter table public.billing_events enable row level security;
 alter table public.twilio_calls enable row level security;
+alter table public.subscriptions enable row level security;
+
+create index if not exists subscriptions_email_idx on public.subscriptions (email);

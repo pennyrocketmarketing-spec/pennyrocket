@@ -211,6 +211,18 @@ export interface BillingEvent {
   createdAt: string;
 }
 
+export interface Subscription {
+  id: string;
+  stripeCustomerId: string;
+  stripeSubscriptionId: string;
+  email: string;
+  plan: PlanId | null;
+  status: string;
+  currentPeriodEnd: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface TwilioCall {
   callSid: string;
   receptionistId: string;
@@ -230,6 +242,7 @@ export interface DB {
   webhookTests: WebhookTest[];
   billingEvents: BillingEvent[];
   twilioCalls: TwilioCall[];
+  subscriptions: Subscription[];
 }
 
 export const CAPTURE_FIELDS = [

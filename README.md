@@ -54,8 +54,9 @@ Copy `.env.example` to `.env.local`. Every variable is optional.
 | `OPENAI_API_KEY` / `OPENAI_MODEL` | Optional replies for open questions. Booking still uses the local engine |
 | `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_*` | Optional neural voices. Otherwise the browser speaks |
 | `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_PHONE_NUMBER` | Phone calls. Voice webhook: `POST /api/twilio/voice`. Status: `POST /api/twilio/status` |
-| `STRIPE_SECRET_KEY` / `STRIPE_PRICE_LITE` / `STRIPE_PRICE_PLUS` / `STRIPE_PRICE_UNLIMITED` | Subscription checkout with a 30-day trial |
-| `STRIPE_WEBHOOK_SECRET` | `POST /api/stripe/webhook` |
+| `NEXT_PUBLIC_STRIPE_LINK_LITE` / `_PLUS` / `_UNLIMITED` | Hosted Stripe Payment Links. Empty means the plan button opens setup and does not charge |
+| `STRIPE_SECRET_KEY` | Server-only Stripe secret. Used by the webhook to read subscriptions |
+| `STRIPE_WEBHOOK_SECRET` | Verifies `POST /api/stripe/webhook`. The route returns 503 until both Stripe secrets are set |
 | `SUPABASE_URL` | Supabase project URL. Server-side. `NEXT_PUBLIC_SUPABASE_URL` is accepted if this is blank |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-only key. Required together with the URL. Never expose it in the browser |
 
@@ -111,7 +112,21 @@ When those variables are absent, the app uses a JSON file instead and does not c
 5. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `.env.local` or in the host's environment. Do not prefix the service role key with `NEXT_PUBLIC_`.
 6. Restart the app and open `/api/health`. `supabase.connected` should be `true`.
 
-Tables: `receptionists`, `calls`, `appointments`, `leads`, plus `users`, `sessions`, `webhook_tests`, `billing_events`, and `twilio_calls` so sign-in and phone calls survive a restart. Row level security is on and there is no anon policy. Only the service role, used on the server, can read and write.
+Tables: `receptionists`, `calls`, `appointments`, `leads`, `subscriptions`, plus `users`, `sessions`, `webhook_tests`, `billing_events`, and `twilio_calls`. Row level security is on and there is no anon policy. Only the service role, used on the server, can read and write.
+
+## Voices
+
+Preview clips in `public/voices/` are Microsoft neural recordings, so they play with no API key:
+
+| Persona | Preview voice | Phone (Twilio Polly Neural) |
+| --- | --- | --- |
+| Ava | en-GB-SoniaNeural | Polly.Amy-Neural |
+| Emily | en-GB-LibbyNeural | Polly.Emma-Neural |
+| Grace | en-GB-MaisieNeural (Abbi and Bella are not in the current Edge catalog; Maisie is slowed so she stays calm) | Polly.Amy-Neural |
+| James | en-GB-RyanNeural | Polly.Brian-Neural |
+| Amara | en-NG-EzinneNeural | Polly.Ayanda-Neural |
+
+Live replies try ElevenLabs (`eleven_turbo_v2_5`), then OpenAI `gpt-4o-mini-tts`, then `edge-tts` on the server when Python has that package, then `edge-tts-universal`. The Node package was tested here and does not complete: Microsoft returns 403 and the client waits on the socket, so that attempt is capped and then skipped for the rest of the process. A device voice is only used after those fail. Set `ELEVENLABS_API_KEY` or `OPENAI_API_KEY` on Vercel if you want neural replies for every live sentence.
 
 ## Deploy on Vercel
 
@@ -120,7 +135,9 @@ Tables: `receptionists`, `calls`, `appointments`, `leads`, plus `users`, `sessio
 3. Set `PENNYROCKET_DASHBOARD_PASSWORD` and `PENNYROCKET_OWNER_EMAIL` if the site is public.
 4. Deploy. `npm run build` is the build command.
 5. Optional: point Twilio’s voice webhook at `https://YOUR_DOMAIN/api/twilio/voice` (HTTP POST) and the status callback at `https://YOUR_DOMAIN/api/twilio/status`.
-6. Optional: create monthly GBP prices in Stripe, set the price ids, and point a webhook at `https://YOUR_DOMAIN/api/stripe/webhook` for `checkout.session.completed` and `customer.subscription.*`.
+6. Create live Stripe Payment Links for Lite, Plus, and Unlimited. Set each success URL to `https://YOUR_DOMAIN/setup?plan=lite&checkout=success` (use the matching plan). Put the link URLs in `NEXT_PUBLIC_STRIPE_LINK_LITE`, `NEXT_PUBLIC_STRIPE_LINK_PLUS`, and `NEXT_PUBLIC_STRIPE_LINK_UNLIMITED`.
+7. Point a Stripe webhook at `https://YOUR_DOMAIN/api/stripe/webhook` for `checkout.session.completed`, `customer.subscription.updated`, and `customer.subscription.deleted`. Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`.
+8. Re-run `supabase/schema.sql` so `public.subscriptions` exists. It is safe to run the whole file again. Owner dashboard lists those subscriptions.
 
 The website call button is the script on **Widget & API** in the dashboard. It loads `/widget.js` and opens `/embed`.
 

@@ -12,6 +12,7 @@ import type {
   Pronunciation,
   Receptionist,
   Session,
+  Subscription,
   TwilioCall,
   User,
   VoiceId,
@@ -386,6 +387,36 @@ export function calendarProviderFor(receptionist: Receptionist | undefined) {
   return enabled ? enabled[0] : null;
 }
 
+export function subscriptionToRow(subscription: Subscription): Row {
+  return {
+    id: subscription.id,
+    stripe_customer_id: subscription.stripeCustomerId || null,
+    stripe_subscription_id: subscription.stripeSubscriptionId,
+    email: subscription.email || null,
+    plan_tier: subscription.plan,
+    status: subscription.status,
+    current_period_end: subscription.currentPeriodEnd,
+    created_at: subscription.createdAt,
+    updated_at: subscription.updatedAt,
+  };
+}
+
+export function subscriptionFromRow(row: Row): Subscription {
+  const planTier = row.plan_tier;
+  const plan = planTier === "lite" || planTier === "plus" || planTier === "unlimited" ? planTier : null;
+  return {
+    id: text(row.id),
+    stripeCustomerId: text(row.stripe_customer_id),
+    stripeSubscriptionId: text(row.stripe_subscription_id),
+    email: text(row.email),
+    plan,
+    status: text(row.status, "incomplete"),
+    currentPeriodEnd: text(row.current_period_end) || null,
+    createdAt: text(row.created_at),
+    updatedAt: text(row.updated_at),
+  };
+}
+
 export function dbFromRows(input: {
   users: Row[];
   receptionists: Row[];
@@ -396,6 +427,7 @@ export function dbFromRows(input: {
   webhookTests: Row[];
   billingEvents: Row[];
   twilioCalls: Row[];
+  subscriptions?: Row[];
 }): DB {
   return {
     version: 1,
@@ -408,5 +440,6 @@ export function dbFromRows(input: {
     webhookTests: input.webhookTests.map(webhookFromRow),
     billingEvents: input.billingEvents.map(billingFromRow),
     twilioCalls: input.twilioCalls.map(twilioFromRow),
+    subscriptions: (input.subscriptions || []).map(subscriptionFromRow),
   };
 }

@@ -38,7 +38,6 @@ function Banner() {
 export function Overview() {
   const { data, error, loading } = useWorkspace();
   const [open, setOpen] = useState(false);
-  const [billingNote, setBillingNote] = useState("");
   if (loading) return <p className="text-mute">Loading the workspace…</p>;
   if (error) return <p className="text-[#B42318]">{error}</p>;
   if (!data?.active) {
@@ -88,26 +87,30 @@ export function Overview() {
           <span>OpenAI: {data.system.llm ? "on" : "browser engine"}</span>
           <span>ElevenLabs: {data.system.tts ? "on" : "browser voice"}</span>
           <span>Twilio: {data.system.twilio ? "on" : "not connected"}</span>
-          <span>Stripe: {data.system.stripe ? "on" : "not connected"}</span>
+          <span>Stripe links: {data.system.stripeBilling.paymentLinksConfigured ? "on" : "not set"}</span>
+          <span>Stripe webhook: {data.system.stripeBilling.webhookConfigured ? "on" : "not set"}</span>
           <span>Supabase: {data.system.supabaseConfigured ? (data.system.supabaseConnected ? "connected" : "configured, not reachable") : "not configured"}</span>
         </div>
-        <button
-          type="button"
-          className="btn-secondary mt-4"
-          onClick={async () => {
-            const response = await fetch("/api/billing/checkout", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ plan: data.active?.plan, email: data.user?.email }),
-            });
-            const json = (await response.json()) as { url?: string; error?: string };
-            if (json.url) window.location.href = json.url;
-            else setBillingNote(json.error || "Billing could not start.");
-          }}
-        >
-          Manage billing
-        </button>
-        {billingNote ? <p className="mt-2 text-sm text-mute">{billingNote}</p> : null}
+        {(!data.user || data.user.role === "owner") && data.subscriptions.length ? (
+          <div className="mt-4 overflow-x-auto">
+            <p className="text-sm font-bold">Subscriptions</p>
+            <table className="mt-2 w-full text-left text-sm">
+              <thead className="text-xs uppercase text-mute">
+                <tr><th className="py-2">Email</th><th>Plan</th><th>Status</th><th>Renews</th></tr>
+              </thead>
+              <tbody>
+                {data.subscriptions.map((subscription) => (
+                  <tr key={subscription.id} className="border-t border-[#E7EEF9]">
+                    <td className="py-2">{subscription.email || "Unknown"}</td>
+                    <td className="capitalize">{subscription.plan || "—"}</td>
+                    <td className="capitalize">{subscription.status}</td>
+                    <td>{subscription.currentPeriodEnd ? formatWhen(subscription.currentPeriodEnd) : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
         <p className="mt-2 text-xs text-mute">
           {data.system.supabaseConfigured
             ? "Calls, leads, and receptionist settings are stored in Supabase Postgres."

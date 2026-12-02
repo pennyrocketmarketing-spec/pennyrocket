@@ -52,7 +52,7 @@ function productReceptionist(at: string): Receptionist {
     services: ["AI receptionist", "Appointment booking", "Call summaries", "Website call button", "Call forwarding"],
     plan: "unlimited",
     greeting:
-      "Hello, you've reached PennyRocket. I'm Ava, the virtual receptionist. I can talk you through plans, languages, calendars, and GDPR, or book a demo with the team. What would you like to do?",
+      "Hello, you've reached PennyRocket. I'm Ava. I can talk you through the plans, or book a demo with the team. What would you like to do?",
     summaryEmail: "hello@pennyrocket.co.uk",
     receptionistName: "Ava",
     voiceId: "ava",
@@ -394,5 +394,6 @@ export function createSeed(): DB {
     webhookTests: [],
     billingEvents: [],
     twilioCalls: [],
+    subscriptions: [],
   };
 }

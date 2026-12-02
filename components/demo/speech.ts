@@ -1,5 +1,7 @@
-import { getVoice, type VoicePersona } from "@/lib/voices";
+import { clipForText, getVoice, type VoicePersona } from "@/lib/voices";
 import type { Pronunciation } from "@/lib/types";
+
+let currentAudio: HTMLAudioElement | null = null;
 
 function femaleHint(name: string) {
   return ["female", "fiona", "sara", "serena", "kate", "moira", "samantha", "victoria", "libby", "sonia", "karen", "tessa"].some((hint) =>
@@ -20,6 +22,7 @@ export function pickVoice(persona: VoicePersona) {
     const name = voice.name.toLowerCase();
     let score = 0;
     if (voice.lang.toLowerCase().startsWith(persona.lang.toLowerCase())) score += 5;
+    if (["natural", "neural", "online", "premium", "enhanced"].some((hint) => name.includes(hint))) score += 6;
     if (persona.preferNames.some((hint) => name.includes(hint.toLowerCase()))) score += 4;
     if (persona.gender === "female" && femaleHint(name)) score += 3;
     if (persona.gender === "male" && maleHint(name)) score += 3;
@@ -46,52 +49,81 @@ export function applyPronunciation(text: string, rules: Pronunciation[] = []) {
 export function stopSpeaking() {
   if (typeof window === "undefined") return;
   window.speechSynthesis?.cancel();
+  const audio = currentAudio;
+  currentAudio = null;
+  if (audio) {
+    audio.pause();
+    audio.src = "";
+  }
 }
 
-export function browserSpeak(text: string, voiceId: string, onProgress?: (value: number) => void) {
-  return new Promise<void>((resolve) => {
-    if (typeof window === "undefined" || !window.speechSynthesis) {
+export function playClip(src: string, onProgress?: (value: number) => void) {
+  stopSpeaking();
+  return new Promise<void>((resolve, reject) => {
+    const audio = new Audio(src);
+    currentAudio = audio;
+    audio.onended = () => {
+      onProgress?.(1);
+      if (currentAudio === audio) currentAudio = null;
       resolve();
-      return;
-    }
-    window.speechSynthesis.cancel();
-    const persona = getVoice(voiceId);
+    };
+    audio.onerror = () => {
+      if (currentAudio !== audio) {
+        resolve();
+        return;
+      }
+      currentAudio = null;
+      reject(new Error("audio"));
+    };
+    audio.ontimeupdate = () => {
+      if (audio.duration && Number.isFinite(audio.duration)) onProgress?.(audio.currentTime / audio.duration);
+    };
+    void audio.play().catch((error) => {
+      if (currentAudio === audio) currentAudio = null;
+      reject(error);
+    });
+  });
+}
+
+function speakOnce(text: string, persona: VoicePersona) {
+  return new Promise<void>((resolve) => {
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = persona.lang;
     utterance.pitch = persona.pitch;
     utterance.rate = persona.rate;
     const voice = pickVoice(persona);
     if (voice) utterance.voice = voice;
-    const started = performance.now();
-    const expected = Math.max(1800, (text.split(/\s+/).length / (2.4 * persona.rate)) * 1000);
-    const timer = window.setInterval(() => {
-      onProgress?.(Math.min(0.95, (performance.now() - started) / expected));
-    }, 120);
-    utterance.onboundary = (event) => {
-      if (text.length) onProgress?.(Math.min(0.98, event.charIndex / text.length));
-    };
-    const finish = () => {
-      window.clearInterval(timer);
-      onProgress?.(1);
-      resolve();
-    };
-    utterance.onend = finish;
-    utterance.onerror = finish;
+    utterance.onend = () => resolve();
+    utterance.onerror = () => resolve();
     window.speechSynthesis.speak(utterance);
   });
 }
 
-async function playUrl(url: string) {
-  await new Promise<void>((resolve, reject) => {
-    const audio = new Audio(url);
-    audio.onended = () => resolve();
-    audio.onerror = () => reject(new Error("audio"));
-    void audio.play().catch(reject);
-  });
+export async function browserSpeak(text: string, voiceId: string, onProgress?: (value: number) => void) {
+  if (typeof window === "undefined" || !window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const persona = getVoice(voiceId);
+  const parts = text.split(/(?<=[.!?])\s+/).map((part) => part.trim()).filter(Boolean);
+  const sentences = parts.length ? parts : [text];
+  for (let index = 0; index < sentences.length; index += 1) {
+    onProgress?.((index + 0.15) / sentences.length);
+    await speakOnce(sentences[index], persona);
+    if (index < sentences.length - 1) await new Promise((resolve) => window.setTimeout(resolve, 160));
+  }
+  onProgress?.(1);
 }
 
 export async function speakText(text: string, voiceId: string, onProgress?: (value: number) => void) {
   onProgress?.(0.05);
+  const clip = clipForText(voiceId, text);
+  if (clip) {
+    try {
+      await playClip(clip, onProgress);
+      return;
+    } catch {
+      // Fall through to live neural speech.
+    }
+  }
   try {
     const response = await fetch("/api/tts", {
       method: "POST",
@@ -101,13 +133,11 @@ export async function speakText(text: string, voiceId: string, onProgress?: (val
     const type = response.headers.get("content-type") || "";
     if (response.ok && type.includes("audio")) {
       const url = URL.createObjectURL(await response.blob());
-      onProgress?.(0.35);
       try {
-        await playUrl(url);
+        await playClip(url, onProgress);
       } finally {
         URL.revokeObjectURL(url);
       }
-      onProgress?.(1);
       return;
     }
   } catch {
